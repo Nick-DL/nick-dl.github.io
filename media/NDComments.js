@@ -8,6 +8,12 @@
 
   var DEFAULT_SERVER = 'https://waline.nickdl.site/.netlify/functions/comment';
   var MAX_COMMENT = 10000;
+  var DEFAULT_PLACEHOLDER = '欢迎大家留言，记得填写昵称哦！\n如果后续需要与我保持联系的话，记得填写邮箱！\n这里可以 Ctrl + V 粘贴小的图片。';
+  var MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
+  var MAX_TOTAL_IMAGE_BYTES = 3 * 1024 * 1024;
+  var MAX_IMAGES = 4;
+  var IMAGE_DATA_RE = /data:image\/(?:png|jpe?g|gif|webp|avif);base64,[A-Za-z0-9+/=]+/gi;
+  var IMAGE_TYPES = { 'image/png': true, 'image/jpeg': true, 'image/jpg': true, 'image/gif': true, 'image/webp': true, 'image/avif': true };
   var IDENTITY_KEY = 'ndc-identity-v1';
   var PENDING_PREFIX = 'ndc-pending-v1:';
   var messages = {
@@ -21,6 +27,12 @@
     invalid_path: '当前页面地址无效，无法留言。',
     invalid_origin: '当前页面无权访问评论服务。',
     payload_too_large: '内容太大了，请缩短后再试。',
+    unsupported_image: '仅支持 PNG、JPG、GIF、WebP、AVIF 图片。',
+    image_too_large: '单张图片不能超过 1.5 MB。',
+    too_many_images: '一条评论最多附加 4 张图片。',
+    images_too_large: '图片总大小不能超过 3 MB，请减少图片或换小一点的图片。',
+    invalid_image: '图片数据无效，请重新选择。',
+    image_read_failed: '读取图片失败，请重试。',
     internal_error: '评论服务暂时不可用，请稍后再试。',
     network: '无法连接评论服务，请检查网络后再试。'
   };
@@ -28,7 +40,8 @@
   function svgIcon(name) {
     var paths = {
       refresh: '<path d="M20 11a8.1 8.1 0 0 0-14.9-4A8 8 0 0 0 5 17M4 4v5h5M4 13a8.1 8.1 0 0 0 14.9 4A8 8 0 0 0 19 7m1 13v-5h-5"/>',
-      send: '<path d="m22 2-7 20-4-9-9-4Zm0 0L11 13"/>'
+      send: '<path d="m22 2-7 20-4-9-9-4Zm0 0L11 13"/>',
+      image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>'
     };
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
   }
@@ -99,8 +112,8 @@
       '  <button type="button" class="ndc-refresh" title="刷新留言" aria-label="刷新留言">' + svgIcon('refresh') + '</button>',
       '</div>',
       '<form class="ndc-form" novalidate>',
-      '  <textarea class="ndc-textarea" name="comment" rows="5" maxlength="' + MAX_COMMENT + '" placeholder="写下想说的话……支持 Markdown 语法，如 **加粗**、*斜体*、`代码`。" aria-label="评论内容" required></textarea>',
-      '  <div class="ndc-toolbar"><span>文明留言 · 支持 Markdown 与表情</span><span class="ndc-charcount">0 / ' + MAX_COMMENT + '</span></div>',
+      '  <textarea class="ndc-textarea" name="comment" rows="5" placeholder="' + DEFAULT_PLACEHOLDER + '" aria-label="评论内容" required></textarea>',
+      '  <div class="ndc-toolbar"><div class="ndc-toolbar-left"><span>支持 Markdown 语法</span><button type="button" class="ndc-upload">' + svgIcon('image') + '<span>上传图片</span></button><input type="file" class="ndc-file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" multiple hidden><span class="ndc-image-summary" hidden></span></div><span class="ndc-charcount">0 / ' + MAX_COMMENT + '</span></div>',
       '  <div class="ndc-identity">',
       '    <input class="ndc-input" name="nick" type="text" maxlength="40" placeholder="昵称 *" aria-label="昵称" autocomplete="nickname" required>',
       '    <input class="ndc-input" name="mail" type="email" maxlength="254" placeholder="邮箱（可选，仅用于头像）" aria-label="邮箱（可选，仅用于头像）" autocomplete="email">',
@@ -134,15 +147,35 @@
     var count = root.querySelector('.ndc-count');
     var refreshButton = root.querySelector('.ndc-refresh');
     var charCount = root.querySelector('.ndc-charcount');
+    var uploadButton = root.querySelector('.ndc-upload');
+    var fileInput = root.querySelector('.ndc-file');
+    var imageSummary = root.querySelector('.ndc-image-summary');
 
     nickInput.value = typeof identity.nick === 'string' ? identity.nick : '';
     mailInput.value = typeof identity.mail === 'string' ? identity.mail : '';
     linkInput.value = typeof identity.link === 'string' ? identity.link : '';
 
+    function embeddedImages(value) {
+      return String(value || '').match(IMAGE_DATA_RE) || [];
+    }
+
+    function visibleTextLength(value) {
+      return String(value || '').replace(IMAGE_DATA_RE, '').replace(/\s+/g, ' ').trim().length;
+    }
+
+    function imageBytes(dataUrl) {
+      var base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+      var padding = (base64.match(/=+$/) || [''])[0].length;
+      return Math.floor(base64.length * 3 / 4) - padding;
+    }
+
     function updateCount() {
-      var length = textarea.value.length;
+      var images = embeddedImages(textarea.value);
+      var length = visibleTextLength(textarea.value);
       charCount.textContent = length + ' / ' + MAX_COMMENT;
       charCount.classList.toggle('ndc-near-limit', length > MAX_COMMENT * 0.9);
+      imageSummary.hidden = images.length === 0;
+      imageSummary.textContent = images.length ? '已附加 ' + images.length + ' 张图片' : '';
     }
 
     function showNotice(text, kind) {
@@ -160,8 +193,76 @@
         showNotice('', '');
       } else {
         replyName.textContent = '';
-        textarea.placeholder = '写下想说的话……支持 Markdown 语法，如 **加粗**、*斜体*、`代码`。';
+        textarea.placeholder = DEFAULT_PLACEHOLDER;
       }
+    }
+
+    function readImage(file) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function () { resolve(String(reader.result)); };
+        reader.onerror = function () { reject(new Error('image_read_failed')); };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function insertAtCursor(text) {
+      var start = typeof textarea.selectionStart === 'number' ? textarea.selectionStart : textarea.value.length;
+      var end = typeof textarea.selectionEnd === 'number' ? textarea.selectionEnd : start;
+      var before = textarea.value.slice(0, start);
+      var after = textarea.value.slice(end);
+      var prefix = before && !/\n$/.test(before) ? '\n' : '';
+      var suffix = after && !/^\n/.test(after) ? '\n' : '';
+      var insertion = prefix + text + suffix;
+      textarea.value = before + insertion + after;
+      var cursor = before.length + insertion.length;
+      textarea.focus();
+      textarea.setSelectionRange(cursor, cursor);
+      updateCount();
+    }
+
+    function validateImages(files) {
+      var existing = embeddedImages(textarea.value);
+      if (existing.length + files.length > MAX_IMAGES) return 'too_many_images';
+      var total = existing.reduce(function (sum, uri) { return sum + imageBytes(uri); }, 0);
+      for (var i = 0; i < files.length; i++) {
+        var file = files[i];
+        if (!IMAGE_TYPES[file.type]) return 'unsupported_image';
+        if (!file.size) return 'invalid_image';
+        if (file.size > MAX_IMAGE_BYTES) return 'image_too_large';
+        total += file.size;
+      }
+      if (total > MAX_TOTAL_IMAGE_BYTES) return 'images_too_large';
+      return '';
+    }
+
+    function handleImages(files) {
+      files = Array.prototype.slice.call(files || []);
+      if (!files.length) return;
+      var failure = validateImages(files);
+      if (failure) {
+        showNotice(messages[failure], 'error');
+        fileInput.value = '';
+        return;
+      }
+      uploadButton.disabled = true;
+      uploadButton.classList.add('ndc-uploading');
+      Promise.all(files.map(readImage)).then(function (dataUrls) {
+        var markdown = dataUrls.map(function (uri, index) {
+          var file = files[index];
+          var type = file.type === 'image/jpg' ? 'image/jpeg' : file.type;
+          var normalized = uri.replace(/^data:image\/[a-z0-9.+-]+;/i, 'data:' + type + ';');
+          return '![图片](' + normalized + ')';
+        }).join('\n');
+        insertAtCursor(markdown);
+        showNotice('已添加 ' + dataUrls.length + ' 张图片，将随评论一起保存。', 'ok');
+      }).catch(function (error) {
+        showNotice(messages[error.message] || messages.image_read_failed, 'error');
+      }).then(function () {
+        uploadButton.disabled = false;
+        uploadButton.classList.remove('ndc-uploading');
+        fileInput.value = '';
+      });
     }
 
     function avatarNode(comment) {
@@ -340,7 +441,7 @@
       var nick = nickInput.value.trim();
       if (!nick) { showNotice(messages.nick_required, 'error'); nickInput.focus(); return; }
       if (!comment) { showNotice(messages.comment_required, 'error'); textarea.focus(); return; }
-      if (comment.length > MAX_COMMENT) { showNotice(messages.comment_too_long, 'error'); textarea.focus(); return; }
+      if (visibleTextLength(comment) > MAX_COMMENT) { showNotice(messages.comment_too_long, 'error'); textarea.focus(); return; }
 
       var payload = {
         path: path,
@@ -402,10 +503,34 @@
     }
 
     textarea.addEventListener('input', updateCount);
+    textarea.addEventListener('paste', function (event) {
+      var clipboard = event.clipboardData || window.clipboardData;
+      if (!clipboard) return;
+      var files = [];
+      if (clipboard.items) {
+        for (var i = 0; i < clipboard.items.length; i++) {
+          var item = clipboard.items[i];
+          if (item.kind === 'file' && /^image\//i.test(item.type || '')) {
+            var file = item.getAsFile();
+            if (file) files.push(file);
+          }
+        }
+      }
+      if (!files.length && clipboard.files) {
+        for (var j = 0; j < clipboard.files.length; j++) {
+          if (/^image\//i.test(clipboard.files[j].type || '')) files.push(clipboard.files[j]);
+        }
+      }
+      if (!files.length) return;
+      event.preventDefault();
+      handleImages(files);
+    });
     textarea.addEventListener('keydown', function (event) {
       if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') submit(event);
     });
     form.addEventListener('submit', submit);
+    uploadButton.addEventListener('click', function () { fileInput.click(); });
+    fileInput.addEventListener('change', function () { handleImages(fileInput.files); });
     cancelReplyButton.addEventListener('click', function () { setReply(null); textarea.focus(); });
     refreshButton.addEventListener('click', refresh);
     updateCount();

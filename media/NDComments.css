@@ -127,7 +127,7 @@ body.mdui-theme-layout-dark .ndc {
 .ndc-refresh:hover { color: var(--ndc-accent); border-color: var(--ndc-accent-border); background: var(--ndc-accent-soft); }
 .ndc-refresh svg { width: 18px; height: 18px; transition: transform .45s ease; }
 .ndc-refresh.ndc-spinning svg { transform: rotate(360deg); }
-.ndc-refresh:focus-visible, .ndc-submit:focus-visible, .ndc-reply-btn:focus-visible, .ndc-cancel:focus-visible {
+.ndc-refresh:focus-visible, .ndc-submit:focus-visible, .ndc-reply-btn:focus-visible, .ndc-cancel:focus-visible, .ndc-upload:focus-visible {
   outline: 2px solid var(--ndc-accent);
   outline-offset: 2px;
 }
@@ -169,6 +169,26 @@ body.mdui-theme-layout-dark .ndc {
   font-size: 12px;
   line-height: 1.5;
 }
+.ndc-toolbar-left { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px; min-width: 0; }
+.ndc-upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  color: var(--ndc-muted);
+  background: var(--ndc-input);
+  border: 1px solid var(--ndc-border);
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.55;
+  transition: color .16s, border-color .16s, background .16s;
+}
+.ndc-upload:hover:not(:disabled) { color: var(--ndc-accent); background: var(--ndc-accent-soft); border-color: var(--ndc-accent-border); }
+.ndc-upload:disabled { opacity: .55; cursor: wait; }
+.ndc-upload svg { width: 14px; height: 14px; }
+.ndc-image-summary { color: var(--ndc-accent); font-size: 12px; }
 .ndc-charcount { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
 .ndc-charcount.ndc-near-limit { color: var(--ndc-danger); }
 .ndc-identity {
