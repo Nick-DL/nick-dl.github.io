@@ -9,6 +9,81 @@
   var DEFAULT_SERVER = 'https://waline.nickdl.site/.netlify/functions/comment';
   var MAX_COMMENT = 10000;
   var PAGE_SIZE = 15;
+  var VALINE_EMOJI_BASE = 'https://img.t.sinajs.cn/t4/appstyle/expression/ext/normal/';
+  var VALINE_EMOJI = {
+    "smile": "e3/2018new_weixioa02_org.png",
+    "lovely": "09/2018new_keai_org.png",
+    "happy": "1e/2018new_taikaixin_org.png",
+    "clap": "6e/2018new_guzhang_thumb.png",
+    "whee": "33/2018new_xixi_thumb.png",
+    "haha": "8f/2018new_haha_thumb.png",
+    "laugh and cry": "4a/2018new_xiaoku_thumb.png",
+    "wink": "43/2018new_jiyan_org.png",
+    "greddy": "fa/2018new_chanzui_org.png",
+    "awkward": "a3/2018new_heixian_thumb.png",
+    "sweat": "28/2018new_han_org.png",
+    "pick nose": "9a/2018new_wabi_thumb.png",
+    "hum": "7c/2018new_heng_thumb.png",
+    "angry": "f6/2018new_nu_thumb.png",
+    "grievance": "a5/2018new_weiqu_thumb.png",
+    "poor": "96/2018new_kelian_org.png",
+    "disappoint": "aa/2018new_shiwang_thumb.png",
+    "sad": "ee/2018new_beishang_org.png",
+    "tear": "6e/2018new_leimu_org.png",
+    "no way": "83/2018new_kuxiao_org.png",
+    "shy": "c1/2018new_haixiu_org.png",
+    "dirt": "10/2018new_wu_thumb.png",
+    "love you": "f6/2018new_aini_org.png",
+    "kiss": "2c/2018new_qinqin_thumb.png",
+    "amorousness": "9d/2018new_huaxin_org.png",
+    "longing": "c9/2018new_chongjing_org.png",
+    "desire": "3e/2018new_tianping_thumb.png",
+    "bad laugh": "4d/2018new_huaixiao_org.png",
+    "blackness": "9e/2018new_yinxian_org.png",
+    "laugh without word": "2d/2018new_xiaoerbuyu_org.png",
+    "titter": "71/2018new_touxiao_org.png",
+    "cool": "c4/2018new_ku_org.png",
+    "not easy": "aa/2018new_bingbujiandan_thumb.png",
+    "think": "30/2018new_sikao_org.png",
+    "question": "b8/2018new_ningwen_org.png",
+    "no idea": "2a/2018new_wenhao_thumb.png",
+    "dizzy": "07/2018new_yun_thumb.png",
+    "bomb": "a2/2018new_shuai_thumb.png",
+    "bone": "a1/2018new_kulou_thumb.png",
+    "be quiet": "b0/2018new_xu_org.png",
+    "shut up": "62/2018new_bizui_org.png",
+    "stupid": "dd/2018new_shayan_org.png",
+    "surprise": "49/2018new_chijing_org.png",
+    "vomit": "08/2018new_tu_org.png",
+    "cold": "40/2018new_kouzhao_thumb.png",
+    "sick": "3b/2018new_shengbing_thumb.png",
+    "bye": "fd/2018new_baibai_thumb.png",
+    "look down on": "da/2018new_bishi_org.png",
+    "white eye": "ef/2018new_landelini_org.png",
+    "left hum": "43/2018new_zuohengheng_thumb.png",
+    "right hum": "c1/2018new_youhengheng_thumb.png",
+    "crazy": "17/2018new_zhuakuang_org.png",
+    "scold": "87/2018new_zhouma_thumb.png",
+    "hit on face": "cb/2018new_dalian_org.png",
+    "wow": "ae/2018new_ding_org.png",
+    "fan": "86/2018new_hufen02_org.png",
+    "money": "a2/2018new_qian_thumb.png",
+    "yawn": "55/2018new_dahaqian_org.png",
+    "sleepy": "3c/2018new_kun_thumb.png",
+    "sleep": "e2/2018new_shuijiao_thumb.png",
+    "watermelon": "01/2018new_chigua_thumb.png",
+    "doge": "a1/2018new_doge02_org.png",
+    "dog": "22/2018new_erha_org.png",
+    "cat": "7b/2018new_miaomiao_thumb.png",
+    "thumb": "e6/2018new_zan_org.png",
+    "good": "8a/2018new_good_org.png",
+    "ok": "45/2018new_ok_org.png",
+    "yeah": "29/2018new_ye_thumb.png",
+    "shack hand": "e9/2018new_woshou_thumb.png",
+    "bow": "e7/2018new_zuoyi_org.png",
+    "come": "42/2018new_guolai_thumb.png",
+    "punch": "86/2018new_quantou_thumb.png"
+  };
   var DEFAULT_PLACEHOLDER = '欢迎大家留言，记得填写昵称哦！\n如果后续需要与我保持联系的话，记得填写邮箱！\n这里可以 Ctrl + V 粘贴小的图片。';
   var MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
   var MAX_TOTAL_IMAGE_BYTES = 3 * 1024 * 1024;
@@ -42,7 +117,8 @@
     var paths = {
       refresh: '<path d="M20 11a8.1 8.1 0 0 0-14.9-4A8 8 0 0 0 5 17M4 4v5h5M4 13a8.1 8.1 0 0 0 14.9 4A8 8 0 0 0 19 7m1 13v-5h-5"/>',
       send: '<path d="m22 2-7 20-4-9-9-4Zm0 0L11 13"/>',
-      image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>'
+      image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+      smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/>'
     };
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
   }
@@ -114,7 +190,8 @@
       '</div>',
       '<form class="ndc-form" novalidate>',
       '  <textarea class="ndc-textarea" name="comment" rows="5" placeholder="' + DEFAULT_PLACEHOLDER + '" aria-label="评论内容" required></textarea>',
-      '  <div class="ndc-toolbar"><div class="ndc-toolbar-left"><span>支持 Markdown 语法</span><button type="button" class="ndc-upload">' + svgIcon('image') + '<span>上传图片</span></button><input type="file" class="ndc-file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" multiple hidden><span class="ndc-image-summary" hidden></span></div><span class="ndc-charcount">0 / ' + MAX_COMMENT + '</span></div>',
+      '  <div class="ndc-toolbar"><div class="ndc-toolbar-left"><span>支持 Markdown 语法</span><button type="button" class="ndc-emoji-toggle" aria-expanded="false">' + svgIcon('smile') + '<span>表情</span></button><button type="button" class="ndc-upload">' + svgIcon('image') + '<span>上传图片</span></button><input type="file" class="ndc-file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" multiple hidden><span class="ndc-image-summary" hidden></span></div><span class="ndc-charcount">0 / ' + MAX_COMMENT + '</span></div>',
+      '  <div class="ndc-emoji-panel" role="group" aria-label="Valine 默认表情" hidden></div>',
       '  <div class="ndc-identity">',
       '    <input class="ndc-input" name="nick" type="text" maxlength="40" placeholder="昵称 *" aria-label="昵称" autocomplete="nickname" required>',
       '    <input class="ndc-input" name="mail" type="email" maxlength="254" placeholder="邮箱（可选，仅用于头像）" aria-label="邮箱（可选，仅用于头像）" autocomplete="email">',
@@ -156,6 +233,8 @@
     var prevPageButton = root.querySelector('.ndc-page-prev');
     var nextPageButton = root.querySelector('.ndc-page-next');
     var pageInfo = root.querySelector('.ndc-page-info');
+    var emojiToggle = root.querySelector('.ndc-emoji-toggle');
+    var emojiPanel = root.querySelector('.ndc-emoji-panel');
 
     nickInput.value = typeof identity.nick === 'string' ? identity.nick : '';
     mailInput.value = typeof identity.mail === 'string' ? identity.mail : '';
@@ -220,6 +299,19 @@
       var prefix = before && !/\n$/.test(before) ? '\n' : '';
       var suffix = after && !/^\n/.test(after) ? '\n' : '';
       var insertion = prefix + text + suffix;
+      textarea.value = before + insertion + after;
+      var cursor = before.length + insertion.length;
+      textarea.focus();
+      textarea.setSelectionRange(cursor, cursor);
+      updateCount();
+    }
+
+    function insertEmoji(name) {
+      var start = typeof textarea.selectionStart === 'number' ? textarea.selectionStart : textarea.value.length;
+      var end = typeof textarea.selectionEnd === 'number' ? textarea.selectionEnd : start;
+      var before = textarea.value.slice(0, start);
+      var after = textarea.value.slice(end);
+      var insertion = (before && !/\s$/.test(before) ? ' ' : '') + ':' + name + ':' + (after && !/^\s/.test(after) ? ' ' : '');
       textarea.value = before + insertion + after;
       var cursor = before.length + insertion.length;
       textarea.focus();
@@ -404,6 +496,9 @@
       roots.sort(function (a, b) {
         return (Number(b.sticky) > 0) - (Number(a.sticky) > 0) || Number(b.time) - Number(a.time);
       });
+      // A just-posted local echo may temporarily be newer than a full server
+      // page; keep the first page capped at the same thread count.
+      if (roots.length > PAGE_SIZE) roots = roots.slice(0, PAGE_SIZE);
       var fragment = document.createDocumentFragment();
       roots.forEach(function (comment) { fragment.appendChild(renderComment(comment, childrenOf, 0)); });
       list.appendChild(fragment);
@@ -576,6 +671,29 @@
     form.addEventListener('submit', submit);
     uploadButton.addEventListener('click', function () { fileInput.click(); });
     fileInput.addEventListener('change', function () { handleImages(fileInput.files); });
+    Object.keys(VALINE_EMOJI).forEach(function (name) {
+      var item = make('button', 'ndc-emoji-item');
+      item.type = 'button';
+      item.title = ':' + name + ':';
+      item.setAttribute('aria-label', '插入表情 :' + name + ':');
+      var image = document.createElement('img');
+      image.src = VALINE_EMOJI_BASE + VALINE_EMOJI[name];
+      image.referrerPolicy = 'no-referrer';
+      image.alt = ':' + name + ':';
+      image.loading = 'lazy';
+      image.width = 26;
+      image.height = 26;
+      image.draggable = false;
+      item.appendChild(image);
+      item.addEventListener('click', function () { insertEmoji(name); });
+      emojiPanel.appendChild(item);
+    });
+    emojiToggle.addEventListener('click', function () {
+      var open = emojiPanel.hidden;
+      emojiPanel.hidden = !open;
+      emojiToggle.setAttribute('aria-expanded', String(open));
+      emojiToggle.classList.toggle('ndc-emoji-toggle--active', open);
+    });
     cancelReplyButton.addEventListener('click', function () { setReply(null); textarea.focus(); });
     refreshButton.addEventListener('click', refresh);
     prevPageButton.addEventListener('click', function () {
