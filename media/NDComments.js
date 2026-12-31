@@ -8,6 +8,7 @@
 
   var DEFAULT_SERVER = 'https://waline.nickdl.site/.netlify/functions/comment';
   var MAX_COMMENT = 10000;
+  var PAGE_SIZE = 15;
   var DEFAULT_PLACEHOLDER = '欢迎大家留言，记得填写昵称哦！\n如果后续需要与我保持联系的话，记得填写邮箱！\n这里可以 Ctrl + V 粘贴小的图片。';
   var MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
   var MAX_TOTAL_IMAGE_BYTES = 3 * 1024 * 1024;
@@ -103,7 +104,7 @@
     root.classList.add('ndc');
     var server = String(root.getAttribute('data-server') || DEFAULT_SERVER).replace(/\/+$/, '');
     var path = root.getAttribute('data-path') || window.location.pathname;
-    var state = { comments: [], pending: loadPending(path), loading: true, replyTo: null, submitting: false, loadError: null };
+    var state = { comments: [], pending: loadPending(path), loading: true, replyTo: null, submitting: false, loadError: null, page: 1, totalPages: 0, totalComments: 0, threadCount: 0 };
     var identity = loadIdentity();
 
     root.innerHTML = [
@@ -128,6 +129,7 @@
       '</form>',
       '<div class="ndc-notice" role="status" aria-live="polite" hidden></div>',
       '<div class="ndc-list" aria-live="polite" aria-busy="true"></div>',
+      '<nav class="ndc-pager" aria-label="评论分页" hidden><button type="button" class="ndc-page-btn ndc-page-prev" aria-label="上一页">‹ 上一页</button><span class="ndc-page-info" aria-live="polite"></span><button type="button" class="ndc-page-btn ndc-page-next" aria-label="下一页">下一页 ›</button></nav>',
       '<div class="ndc-footer"><span>评论数据由本站保存</span><span>Markdown<span class="ndc-footer-dot"></span>无需登录</span></div>'
     ].join('');
 
@@ -150,6 +152,10 @@
     var uploadButton = root.querySelector('.ndc-upload');
     var fileInput = root.querySelector('.ndc-file');
     var imageSummary = root.querySelector('.ndc-image-summary');
+    var pager = root.querySelector('.ndc-pager');
+    var prevPageButton = root.querySelector('.ndc-page-prev');
+    var nextPageButton = root.querySelector('.ndc-page-next');
+    var pageInfo = root.querySelector('.ndc-page-info');
 
     nickInput.value = typeof identity.nick === 'string' ? identity.nick : '';
     mailInput.value = typeof identity.mail === 'string' ? identity.mail : '';
@@ -348,9 +354,15 @@
 
     function render() {
       list.replaceChildren();
-      count.hidden = state.comments.length === 0;
-      count.textContent = state.comments.length + ' 条';
+      count.hidden = state.totalComments === 0;
+      count.textContent = state.totalComments + ' 条';
       list.setAttribute('aria-busy', state.loading ? 'true' : 'false');
+      pager.hidden = state.loading || !!state.loadError || state.totalPages <= 1;
+      if (state.totalPages > 0) {
+        pageInfo.textContent = '第 ' + state.page + ' / ' + state.totalPages + ' 页';
+        prevPageButton.disabled = state.loading || state.page <= 1;
+        nextPageButton.disabled = state.loading || state.page >= state.totalPages;
+      }
 
       if (state.loading) {
         var loading = make('div', 'ndc-empty', '正在加载留言…');
@@ -397,12 +409,16 @@
       list.appendChild(fragment);
     }
 
-    function refresh() {
+    function refresh(page) {
+      if (typeof page === 'number' && page !== state.page) {
+        setReply(null);
+        state.page = page;
+      }
       state.loading = true;
       state.loadError = null;
       refreshButton.classList.add('ndc-spinning');
       render();
-      var url = server + '/api/comments?path=' + encodeURIComponent(path) + '&_=' + Date.now();
+      var url = server + '/api/comments?path=' + encodeURIComponent(path) + '&page=' + encodeURIComponent(state.page) + '&pageSize=' + PAGE_SIZE + '&_=' + Date.now();
       fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' })
         .then(function (response) {
           return response.json().catch(function () { throw new Error('network'); }).then(function (json) {
@@ -416,10 +432,28 @@
           serverComments.forEach(function (item) { onServer[item.id] = true; });
           state.pending = state.pending.filter(function (item) { return !onServer[item.id]; });
           savePending(path, state.pending);
+          state.page = Number(json.data.page) || 1;
+          state.totalPages = Number(json.data.totalPages) || 0;
+          state.threadCount = Number(json.data.threadCount) || 0;
           // New immutable Blobs are immediately readable by key, but prefix
           // listing may lag briefly. Keep already-accepted local echoes until
           // the server list catches up so a quick refresh never loses them.
-          state.comments = serverComments.concat(state.pending.filter(function (item) { return !onServer[item.id]; }));
+          var pendingVisible = [];
+          state.pending.forEach(function (item) {
+            if (onServer[item.id]) return;
+            if (!item.pid) {
+              if (state.page === 1) pendingVisible.push(item);
+            } else if (onServer[item.rid] || onServer[item.pid] || pendingVisible.some(function (parent) { return parent.id === item.pid || parent.id === item.rid; })) {
+              pendingVisible.push(item);
+            }
+          });
+          var pendingRoots = pendingVisible.filter(function (item) { return !item.pid; }).length;
+          if (pendingRoots) {
+            state.threadCount += pendingRoots;
+            state.totalPages = Math.max(state.totalPages, Math.ceil(state.threadCount / PAGE_SIZE));
+          }
+          state.comments = serverComments.concat(pendingVisible);
+          state.totalComments = (Number(json.data.count) || serverComments.length) + pendingVisible.length;
           state.loading = false;
           render();
         })
@@ -471,12 +505,22 @@
         });
       }).then(function (json) {
         var saved = json.data && json.data.comment;
+        var previousPage = state.page;
+        var isNewRoot = false;
         if (saved && saved.id) {
+          isNewRoot = !saved.pid;
           state.comments = state.comments.filter(function (item) { return item.id !== saved.id; });
           state.comments.push(saved);
           state.pending = state.pending.filter(function (item) { return item.id !== saved.id; });
           state.pending.push(saved);
           savePending(path, state.pending);
+          state.totalComments += 1;
+          if (isNewRoot) {
+            state.page = 1;
+            state.threadCount += 1;
+            state.totalPages = Math.max(1, Math.ceil(state.threadCount / PAGE_SIZE));
+            if (previousPage !== 1) state.comments = [saved];
+          }
         } else {
           // A honeypot acknowledgement has no comment. Refresh the real list.
           refresh();
@@ -491,6 +535,7 @@
         showNotice('评论已发表，感谢你的留言！', 'ok');
         var target = saved && saved.id ? document.getElementById('comment-' + saved.id) : null;
         if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (isNewRoot) window.setTimeout(function () { refresh(1); }, 50);
       }).catch(function (error) {
         var reason = error && error.message;
         var fallback = reason === 'http' ? '发送失败（' + (error.status || '未知') + '），请稍后再试。' : messages.network;
@@ -533,6 +578,20 @@
     fileInput.addEventListener('change', function () { handleImages(fileInput.files); });
     cancelReplyButton.addEventListener('click', function () { setReply(null); textarea.focus(); });
     refreshButton.addEventListener('click', refresh);
+    prevPageButton.addEventListener('click', function () {
+      if (state.loading || state.page <= 1) return;
+      setReply(null);
+      state.page -= 1;
+      refresh();
+      root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    nextPageButton.addEventListener('click', function () {
+      if (state.loading || state.page >= state.totalPages) return;
+      setReply(null);
+      state.page += 1;
+      refresh();
+      root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     updateCount();
     render();
     refresh();

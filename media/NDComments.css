@@ -127,7 +127,7 @@ body.mdui-theme-layout-dark .ndc {
 .ndc-refresh:hover { color: var(--ndc-accent); border-color: var(--ndc-accent-border); background: var(--ndc-accent-soft); }
 .ndc-refresh svg { width: 18px; height: 18px; transition: transform .45s ease; }
 .ndc-refresh.ndc-spinning svg { transform: rotate(360deg); }
-.ndc-refresh:focus-visible, .ndc-submit:focus-visible, .ndc-reply-btn:focus-visible, .ndc-cancel:focus-visible, .ndc-upload:focus-visible {
+.ndc-refresh:focus-visible, .ndc-submit:focus-visible, .ndc-reply-btn:focus-visible, .ndc-cancel:focus-visible, .ndc-upload:focus-visible, .ndc-page-btn:focus-visible {
   outline: 2px solid var(--ndc-accent);
   outline-offset: 2px;
 }
@@ -406,6 +406,30 @@ a.ndc-nick:hover { color: var(--ndc-accent); }
   font-size: 14px;
   text-align: center;
 }
+.ndc-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-top: 24px;
+}
+.ndc-page-btn {
+  padding: 7px 15px;
+  color: var(--ndc-text);
+  background: var(--ndc-input);
+  border: 1px solid var(--ndc-border);
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  transition: color .16s, border-color .16s, background .16s;
+}
+.ndc-page-btn:hover:not(:disabled) { color: var(--ndc-accent); background: var(--ndc-accent-soft); border-color: var(--ndc-accent-border); }
+.ndc-page-btn:disabled { opacity: .38; cursor: not-allowed; }
+.ndc-page-info { min-width: 88px; color: var(--ndc-muted); font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; }
 .ndc-footer {
   display: flex;
   align-items: center;
